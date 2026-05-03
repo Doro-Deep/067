@@ -1,6 +1,129 @@
 import pygame
 import os
+import sys
 from settings import Settings
+
+# 全局字体缓存
+_font_cache = {}
+
+def get_font(size: int) -> pygame.font.Font:
+    """
+    获取支持中文的字体
+    尝试多种字体，确保在不同系统上都能正常显示中文
+    """
+    global _font_cache
+    
+    cache_key = int(size)
+    if cache_key in _font_cache:
+        return _font_cache[cache_key]
+    
+    # 尝试的字体列表（按优先级排序）
+    font_candidates = [
+        # Windows 常用中文字体
+        'simhei',           # 黑体
+        'microsoftyahei',   # 微软雅黑
+        'simsun',           # 宋体
+        'simkai',           # 楷体
+        # macOS 常用中文字体
+        'pingfang sc',      # 苹方
+        'stheitisc-medium', # 华文黑体
+        # 备用方案
+        'noto sans cjk sc', # Google Noto
+        'wqy-microhei',     # 文泉驿微米黑
+    ]
+    
+    font = None
+    
+    # 1. 尝试使用 pygame.freetype（更好的字体支持）
+    try:
+        pygame.freetype.init()
+        
+        # 尝试系统字体路径
+        system_font_paths = [
+            # Windows 字体路径
+            'C:\\Windows\\Fonts\\simhei.ttf',
+            'C:\\Windows\\Fonts\\msyh.ttc',      # 微软雅黑
+            'C:\\Windows\\Fonts\\simsun.ttc',     # 宋体
+            # macOS 字体路径
+            '/System/Library/Fonts/PingFang.ttc',
+            '/Library/Fonts/SimHei.ttf',
+            # Linux 字体路径
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+        ]
+        
+        for font_path in system_font_paths:
+            if os.path.exists(font_path):
+                try:
+                    font = pygame.freetype.Font(font_path, size)
+                    # 测试能否渲染中文
+                    test_surface, _ = font.render("测试", (255, 255, 255))
+                    if test_surface:
+                        _font_cache[cache_key] = font
+                        return font
+                except:
+                    continue
+    except:
+        pass
+    
+    # 2. 尝试使用 pygame.font.SysFont
+    for font_name in font_candidates:
+        try:
+            font = pygame.font.SysFont(font_name, int(size))
+            # 测试能否渲染中文
+            test_surface = font.render("测试", True, (255, 255, 255))
+            # 检查渲染结果是否有效（不是全透明或乱码）
+            if test_surface and test_surface.get_width() > 0:
+                _font_cache[cache_key] = font
+                return font
+        except:
+            continue
+    
+    # 3. 最后尝试使用默认字体
+    try:
+        font = pygame.font.Font(None, int(size))
+        _font_cache[cache_key] = font
+        return font
+    except:
+        pass
+    
+    # 4. 如果所有方法都失败，创建一个默认字体
+    if font is None:
+        font = pygame.font.Font(None, int(size))
+        _font_cache[cache_key] = font
+    
+    return font
+
+
+def render_text_with_font(text: str, size: int, color: tuple) -> pygame.Surface:
+    """
+    使用支持中文的字体渲染文本
+    """
+    font = get_font(size)
+    
+    # 尝试使用 freetype 字体
+    if hasattr(font, 'render') and callable(getattr(font, 'render')):
+        try:
+            # 检查是否是 freetype 字体
+            if hasattr(pygame, 'freetype') and isinstance(font, pygame.freetype.Font):
+                text_surface, _ = font.render(text, color)
+                return text_surface
+        except:
+            pass
+    
+    # 使用普通 font 渲染
+    try:
+        text_surface = font.render(text, True, color)
+        return text_surface
+    except:
+        # 如果渲染失败，尝试使用 Unicode 编码
+        try:
+            text_surface = font.render(str(text), True, color)
+            return text_surface
+        except:
+            # 最后手段：返回空表面
+            empty_surface = pygame.Surface((1, 1), pygame.SRCALPHA)
+            return empty_surface
 
 
 def load_images(settings: Settings) -> dict:
@@ -186,16 +309,8 @@ def draw_text(screen: pygame.Surface, text: str, size: int, color: tuple,
     :param position: 文本位置 (x, y)
     :param center: 是否以 position 为中心
     """
-    # 创建字体对象
-    try:
-        # 尝试使用系统字体
-        font = pygame.font.SysFont('simhei', int(size))
-    except:
-        # 如果失败，使用默认字体
-        font = pygame.font.Font(None, int(size))
-    
-    # 渲染文本
-    text_surface = font.render(text, True, color)
+    # 使用支持中文的字体渲染文本
+    text_surface = render_text_with_font(text, size, color)
     text_rect = text_surface.get_rect()
     
     # 设置位置

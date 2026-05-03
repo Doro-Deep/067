@@ -66,6 +66,22 @@ def main():
                         # 开始游戏
                         game_state.start_game()
             
+            # 鼠标点击事件支持
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                if game_state.game_over:
+                    # 重新开始游戏
+                    game_state.reset()
+                    spaceship.reset()
+                    trash_group.empty()
+                    asteroid_group.empty()
+                    satellite_group.empty()
+                    all_sprites.empty()
+                    all_sprites.add(spaceship)
+                
+                elif not game_state.game_active:
+                    # 开始游戏
+                    game_state.start_game()
+            
             # 生成对象事件
             elif event.type == TRASH_SPAWN_EVENT and game_state.game_active and not game_state.game_over:
                 trash = Trash(settings, images['trash'])
@@ -175,17 +191,21 @@ def draw_ui(screen, settings, game_state):
 def draw_start_screen(screen, settings):
     """绘制开始界面"""
     title = "太空垃圾清理员"
-    instruction = "按空格键开始游戏"
+    instruction = "按空格键或点击鼠标开始游戏"
     controls = "方向键或WASD控制飞船移动"
+    goal = "收集太空垃圾得分，躲避陨石和故障卫星"
     
     draw_text(screen, title, settings.title_font_size, settings.title_color, 
-              (settings.screen_width // 2, settings.screen_height // 2 - 80), center=True)
+              (settings.screen_width // 2, settings.screen_height // 2 - 100), center=True)
     
     draw_text(screen, instruction, settings.font_size * 1.5, settings.text_color, 
-              (settings.screen_width // 2, settings.screen_height // 2), center=True)
+              (settings.screen_width // 2, settings.screen_height // 2 - 30), center=True)
+    
+    draw_text(screen, goal, settings.font_size, settings.text_color, 
+              (settings.screen_width // 2, settings.screen_height // 2 + 30), center=True)
     
     draw_text(screen, controls, settings.font_size, settings.text_color, 
-              (settings.screen_width // 2, settings.screen_height // 2 + 60), center=True)
+              (settings.screen_width // 2, settings.screen_height // 2 + 70), center=True)
 
 
 def draw_game_over_screen(screen, settings, game_state):
@@ -193,7 +213,7 @@ def draw_game_over_screen(screen, settings, game_state):
     game_over = "游戏结束"
     final_score = f"最终分数: {game_state.score}"
     final_level = f"到达关卡: {game_state.level}"
-    restart = "按空格键重新开始"
+    restart = "按空格键或点击鼠标重新开始"
     
     draw_text(screen, game_over, settings.title_font_size, settings.danger_color, 
               (settings.screen_width // 2, settings.screen_height // 2 - 100), center=True)
